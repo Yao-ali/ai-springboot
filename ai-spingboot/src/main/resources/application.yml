@@ -1,0 +1,107 @@
+spring:
+  datasource:
+    url: jdbc:mysql://localhost:3306/mental_health_assistant?useSSL=false&serverTimezone=UTC
+    username: root
+    password: 123456
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      password: ${REDIS_PASSWORD:}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:1s}
+      timeout: ${REDIS_TIMEOUT:1s}
+
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    connection-timeout: 1s
+    publisher-confirm-type: correlated
+    publisher-returns: true
+    listener:
+      simple:
+        missing-queues-fatal: false
+        default-requeue-rejected: false
+
+  servlet:
+    multipart:
+      max-file-size: ${KNOWLEDGE_DOCUMENTS_MAX_SIZE:30MB}
+      max-request-size: ${KNOWLEDGE_DOCUMENTS_MAX_REQUEST_SIZE:32MB}
+
+  ai:
+    model:
+      embedding: openai
+    openai:
+      chat:
+        options:
+          model: deepseek-ai/DeepSeek-R1-0528-Qwen3-8B
+          tool-calling:
+            enabled: true
+        completions-path: /v1/chat/completions
+      embedding:
+        embeddings-path: /v1/embeddings
+        options:
+          model: ${rag.embedding-model}
+      api-key: ${SILICONFLOW_API_KEY:}
+      base-url: https://api.siliconflow.cn
+    vectorstore:
+      qdrant:
+        host: ${QDRANT_HOST:localhost}
+        port: ${QDRANT_GRPC_PORT:6334}
+        collection-name: mental_health_knowledge
+        use-tls: false
+        initialize-schema: true
+
+rag:
+  enabled: true
+  embedding-model: ${SILICONFLOW_EMBEDDING_MODEL:BAAI/bge-m3}
+  top-k: 5
+  candidate-top-k: 10
+  similarity-threshold: 0.55
+  max-chunks-per-article: 2
+  retrieval-timeout: 1500ms
+  chunk-min-size: 500
+  chunk-size: 700
+  chunk-max-size: 800
+  chunk-overlap: 120
+  index-version: v1
+
+redis-feature:
+  rate-limit:
+    enabled: true
+    key-prefix: "mental-health:rate:ai-chat:"
+    max-requests: 3
+    window-seconds: 10
+  rag-lock:
+    key: "mental-health:lock:rag-reindex"
+    ttl-seconds: 600
+  knowledge-cache:
+    enabled: true
+    key: "mental-health:cache:knowledge-category-tree"
+    ttl-minutes: 30
+# 服务器配置
+server:
+  port: 1236
+
+# 本地文件存储
+file:
+  upload-root: files
+
+# JWT配置
+jwt:
+  secret: MySecretKeyForJWT2025!@#$%^&*()_+SecureKeyHere
+  expiration: 86400000  # 24小时（毫秒）
+  refresh-expiration: 604800000  # 7天（毫秒）
+  header: Authorization  # token头部名称
+  token-prefix: "Bearer "  # token前缀
+
+knowledge:
+  documents:
+    enabled: ${KNOWLEDGE_DOCUMENTS_ENABLED:false}
+    storage-root: ${KNOWLEDGE_DOCUMENTS_STORAGE_ROOT:private-knowledge-documents}
+    max-size: ${KNOWLEDGE_DOCUMENTS_MAX_SIZE:30MB}
+    ocr-executable: ${KNOWLEDGE_DOCUMENTS_OCR_EXECUTABLE:}
+    ocr-languages: ${KNOWLEDGE_DOCUMENTS_OCR_LANGUAGES:chi_sim+eng}
+    ocr-tessdata-dir: ${KNOWLEDGE_DOCUMENTS_OCR_TESSDATA_DIR:}

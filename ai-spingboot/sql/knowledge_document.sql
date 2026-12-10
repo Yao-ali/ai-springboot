@@ -1,0 +1,65 @@
+-- Execute manually on the MySQL 8.x development database before enabling knowledge.documents.
+CREATE TABLE IF NOT EXISTS knowledge_document (
+    id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+    revision CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    version INT NOT NULL,
+    original_name VARCHAR(255) NOT NULL,
+    format VARCHAR(8) NOT NULL,
+    size_bytes BIGINT NOT NULL,
+    sha256 CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    category_id BIGINT NOT NULL,
+    uploaded_by BIGINT NOT NULL,
+    created_at DATETIME(3) NOT NULL,
+    updated_at DATETIME(3) NOT NULL,
+    parse_status VARCHAR(24) NOT NULL,
+    index_status VARCHAR(24) NOT NULL,
+    warning_count INT NOT NULL DEFAULT 0,
+    block_count INT NOT NULL DEFAULT 0,
+    chunk_count INT NOT NULL DEFAULT 0,
+    filtered_count INT NOT NULL DEFAULT 0,
+    review_key CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    publication_key CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    active_index_version VARCHAR(128) NULL,
+    active_embedding_model VARCHAR(128) NULL,
+    deleted BOOLEAN NOT NULL DEFAULT FALSE,
+    vectors_dirty BOOLEAN NOT NULL DEFAULT FALSE,
+    job_type VARCHAR(16) NULL,
+    task_token CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    attempts INT NOT NULL DEFAULT 0,
+    run_after DATETIME(3) NULL,
+    dispatch_after DATETIME(3) NULL,
+    failed_reason VARCHAR(255) NULL,
+    UNIQUE KEY uq_kdoc_sha256 (sha256),
+    UNIQUE KEY uq_kdoc_publication (publication_key),
+    KEY ix_kdoc_dispatch (dispatch_after),
+    KEY ix_kdoc_active (index_status, deleted, active_index_version, active_embedding_model),
+    KEY ix_kdoc_list (created_at, id)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS knowledge_document_block (
+    document_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    document_version INT NOT NULL,
+    sort_order INT NOT NULL,
+    content_type VARCHAR(16) NOT NULL,
+    image_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    payload JSON NOT NULL,
+    PRIMARY KEY (document_id, document_version, sort_order),
+    KEY ix_kdoc_block_type (document_id, document_version, content_type, sort_order),
+    UNIQUE KEY uq_kdoc_image (document_id, document_version, image_id),
+    CONSTRAINT fk_kdoc_block FOREIGN KEY (document_id) REFERENCES knowledge_document (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE IF NOT EXISTS knowledge_document_chunk (
+    id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin PRIMARY KEY,
+    document_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+    document_version INT NOT NULL,
+    sort_order INT NOT NULL,
+    page_number INT NULL,
+    section_title VARCHAR(512) NOT NULL,
+    content_type VARCHAR(16) NOT NULL,
+    content MEDIUMTEXT NOT NULL,
+    index_version VARCHAR(128) NOT NULL,
+    vector_id CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NULL,
+    UNIQUE KEY uq_kdoc_chunk_order (document_id, document_version, sort_order),
+    CONSTRAINT fk_kdoc_chunk FOREIGN KEY (document_id) REFERENCES knowledge_document (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
